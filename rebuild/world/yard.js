@@ -1,7 +1,4 @@
 import * as T from '../vendor/three.module.js';
-// Tileable procedural PBR textures: albedo, roughness and tangent-space normal.
-function material(kind,repeat=1){const n=256, heights=new Float32Array(n*n), seed=kind==='wood'?17:kind==='metal'?31:7;let r=seed;const rnd=()=>((r=(Math.imul(r,1664525)+1013904223)>>>0)/4294967296);const color=new Uint8Array(n*n*4),rough=new Uint8Array(n*n*4),normal=new Uint8Array(n*n*4);const base=kind==='wood'?[125,83,46]:kind==='metal'?[133,149,155]:kind==='asphalt'?[70,77,80]:[153,149,137];for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n*Math.PI*2,v=y/n*Math.PI*2;let grain=(rnd()-.5)*.15+.035*Math.sin(u*7+Math.sin(v*3))+.025*Math.cos(v*11+u*5);if(kind==='wood')grain+=.14*Math.sin(u*19+Math.sin(v*2)*.9)+.06*Math.sin(u*43);if(kind==='metal')grain*=.35;const seam=kind==='concrete'&&(x<2||y<2)?-.16:0;const h=grain+seam;heights[y*n+x]=h;const i=(y*n+x)*4;for(let c=0;c<3;c++){color[i+c]=Math.max(0,Math.min(255,base[c]+h*145));rough[i+c]=Math.max(0,Math.min(255,(kind==='metal'?105:kind==='wood'?190:230)+h*50));}color[i+3]=rough[i+3]=255;}for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=heights[y*n+(x+n-1)%n]-heights[y*n+(x+1)%n],b=heights[((y+n-1)%n)*n+x]-heights[((y+1)%n)*n+x];const v=new T.Vector3(a*2,b*2,1).normalize();const i=(y*n+x)*4;normal[i]=(v.x*.5+.5)*255;normal[i+1]=(v.y*.5+.5)*255;normal[i+2]=(v.z*.5+.5)*255;normal[i+3]=255;}function texture(data,srgb=false){const t=new T.DataTexture(data,n,n,T.RGBAFormat);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeat,repeat);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;}return new T.MeshStandardMaterial({map:texture(color,true),roughnessMap:texture(rough),normalMap:texture(normal),normalScale:new T.Vector2(.45,.45),roughness:1,metalness:kind==='metal'?.85:0,envMapIntensity:kind==='metal'?1.2:.55});}
-
 // The same architectural data drives both visible geometry and collision.
 const parts=[];
 function part(x,y,z,w,h,d,mat,solid=false){parts.push({x,y,z,w,h,d,mat,solid});}
@@ -34,16 +31,15 @@ for(const x of [-23,6,27]){part(x,.35,5,3,.7,.8,'concrete',true);for(let k=0;k<5
 for(const x of [-35,35])for(const z of [-30,0,30]){part(x,3,z,.16,6,.16,'steel',true);part(x+.65,6,z,1.4,.15,.15,'steel');part(x+1.2,5.88,z,.6,.16,.4,'lamp');}
 // Batches share material and unit geometry.
 export function collisionWorld(){return {floor:(x,z)=>Math.abs(x)<=50&&Math.abs(z)<=50?0:-Infinity,obstacles:parts.filter(p=>p.solid).map(p=>({minX:p.x-p.w/2,maxX:p.x+p.w/2,minZ:p.z-p.d/2,maxZ:p.z+p.d/2,bottom:p.y-p.h/2,top:p.y+p.h/2}))};}
-export function createYard(scene){
- const ground=new T.Mesh(new T.PlaneGeometry(100,100),material('asphalt',55));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
- const mats={concrete:material('concrete',2),wood:material('wood',2),steel:material('metal',1),brick:material('concrete',3)};mats.brick.color.set(0xb28b70);
- for(const [k,c] of Object.entries({blue:0x285a70,red:0x974c32,yellow:0xd8ac39,dark:0x17252b,paint:0xd1c6a5}))mats[k]=new T.MeshStandardMaterial({color:c,roughness:.78,metalness:k==='paint'?0:.25});
- mats.lamp=new T.MeshStandardMaterial({color:0xf4f0d4,emissive:0xffe8bc,emissiveIntensity:1.2});
- const geo=new T.BoxGeometry(1,1,1), o=new T.Object3D();
- const batch=(list,mat,cast=true)=>{if(!list.length)return;const m=new T.InstancedMesh(geo,mat,list.length);list.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.scale.set(p.w,p.h,p.d);o.rotation.set(0,p.rot||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);});m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.castShadow=cast;m.receiveShadow=true;scene.add(m);};
- for(const k of Object.keys(mats))batch(parts.filter(p=>p.mat===k),mats[k]);
- const paint=[];for(let z=-45;z<45;z+=5)paint.push({x:0,y:.012,z,w:.13,h:.012,d:2.6});for(const x of [-5,5])paint.push({x,y:.012,z:0,w:.13,h:.012,d:90});for(let x=-18;x<-6;x+=.65)paint.push({x,y:.016,z:1,w:.3,h:.012,d:3,rot:.55});batch(paint,mats.paint,false);
- // Indoor lighting is limited to two local, non-shadow-casting sources.
- for(const [x,z] of [[-10,-13],[17,-10]]){const light=new T.PointLight(0xffe5bd,65,16,2);light.position.set(x,4,z);scene.add(light);}
- return collisionWorld();
+// Loader for the deliberately restricted, bundled GLB 2.0 asset (not a general glTF loader).
+export async function createYard(scene){
+ const response=await fetch(new URL('../assets/industrial.glb?v=2004',import.meta.url));if(!response.ok)throw new Error('industrial.glb: HTTP '+response.status);
+ const b=await response.arrayBuffer(),d=new DataView(b);if(d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==b.byteLength)throw new Error('Invalid GLB');
+ const len=d.getUint32(12,true),g=JSON.parse(new TextDecoder().decode(new Uint8Array(b,20,len))),base=28+len;
+ const bytes=i=>{const v=g.bufferViews[i];return new Uint8Array(b,base+(v.byteOffset||0),v.byteLength);};
+ const attribute=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView],n=a.type==='VEC3'?3:2;return new T.BufferAttribute(new Float32Array(b,base+(v.byteOffset||0)+(a.byteOffset||0),a.count*n),n);};
+ const cache=new Map();async function texture(i,srgb=false){if(cache.has(i))return cache.get(i);const image=g.images[g.textures[i].source],url=URL.createObjectURL(new Blob([bytes(image.bufferView)],{type:image.mimeType}));try{const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error('GLB texture decode failed'));el.src=url;});const t=new T.Texture(img);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;t.needsUpdate=true;cache.set(i,t);return t;}finally{URL.revokeObjectURL(url);}}
+ const group=new T.Group();group.name='STEP4 industrial GLB';
+ await Promise.all(g.meshes[0].primitives.map(async p=>{const m=g.materials[p.material],q=m.pbrMetallicRoughness;const [map,mr,normal]=await Promise.all([texture(q.baseColorTexture.index,true),texture(q.metallicRoughnessTexture.index),texture(m.normalTexture.index)]);const mat=new T.MeshStandardMaterial({map,roughnessMap:mr,metalnessMap:mr,normalMap:normal,normalScale:new T.Vector2(.65,.65),roughness:1,metalness:1,envMapIntensity:.65});if(m.emissiveFactor)mat.emissive.fromArray(m.emissiveFactor);const geo=new T.BufferGeometry();for(const [key,name] of [['POSITION','position'],['NORMAL','normal'],['TEXCOORD_0','uv']])geo.setAttribute(name,attribute(p.attributes[key]));geo.computeBoundingSphere();const mesh=new T.Mesh(geo,mat);mesh.castShadow=m.name!=='asphalt'&&m.name!=='paint';mesh.receiveShadow=true;group.add(mesh);}));scene.add(group);
+ for(const [x,z] of [[-10,-13],[17,-10]]){const light=new T.PointLight(0xffe5bd,65,16,2);light.position.set(x,4,z);scene.add(light);}return collisionWorld();
 }
