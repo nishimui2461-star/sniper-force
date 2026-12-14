@@ -1,0 +1,1 @@
+export class FixedClock{constructor(hz=60){this.dt=1/hz;this.acc=0;this.last=null;}reset(){this.last=null;this.acc=0;}tick(now,update){if(this.last===null){this.last=now;return 0;}this.acc+=Math.min(.1,Math.max(0,(now-this.last)/1000));this.last=now;let n=0;while(this.acc+1e-10>=this.dt&&n<6){update(this.dt);this.acc-=this.dt;n++;}return n;}}
