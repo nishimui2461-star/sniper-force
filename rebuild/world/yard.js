@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.js';
+import {terrainFloor,natureObstacles,addNature} from './nature.js?v=2005';
 // The same architectural data drives both visible geometry and collision.
 const parts=[];
 function part(x,y,z,w,h,d,mat,solid=false){parts.push({x,y,z,w,h,d,mat,solid});}
@@ -30,7 +31,7 @@ for(const [x,z,c] of [[-29,3,'red'],[30,-20,'blue'],[30,-10,'red']]){part(x,1.3,
 for(const x of [-23,6,27]){part(x,.35,5,3,.7,.8,'concrete',true);for(let k=0;k<5;k++)part(x-1.2+k*.6,.57,5.42,.27,.18,.025,'yellow');}
 for(const x of [-35,35])for(const z of [-30,0,30]){part(x,3,z,.16,6,.16,'steel',true);part(x+.65,6,z,1.4,.15,.15,'steel');part(x+1.2,5.88,z,.6,.16,.4,'lamp');}
 // Batches share material and unit geometry.
-export function collisionWorld(){return {floor:(x,z)=>Math.abs(x)<=50&&Math.abs(z)<=50?0:-Infinity,obstacles:parts.filter(p=>p.solid).map(p=>({minX:p.x-p.w/2,maxX:p.x+p.w/2,minZ:p.z-p.d/2,maxZ:p.z+p.d/2,bottom:p.y-p.h/2,top:p.y+p.h/2}))};}
+export function collisionWorld(){return {floor:terrainFloor,obstacles:parts.filter(p=>p.solid).map(p=>({minX:p.x-p.w/2,maxX:p.x+p.w/2,minZ:p.z-p.d/2,maxZ:p.z+p.d/2,bottom:p.y-p.h/2,top:p.y+p.h/2})).concat(natureObstacles())};}
 // Loader for the deliberately restricted, bundled GLB 2.0 asset (not a general glTF loader).
 export async function createYard(scene){
  const response=await fetch(new URL('../assets/industrial.glb?v=2004',import.meta.url));if(!response.ok)throw new Error('industrial.glb: HTTP '+response.status);
@@ -40,6 +41,6 @@ export async function createYard(scene){
  const attribute=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView],n=a.type==='VEC3'?3:2;return new T.BufferAttribute(new Float32Array(b,base+(v.byteOffset||0)+(a.byteOffset||0),a.count*n),n);};
  const cache=new Map();async function texture(i,srgb=false){if(cache.has(i))return cache.get(i);const image=g.images[g.textures[i].source],url=URL.createObjectURL(new Blob([bytes(image.bufferView)],{type:image.mimeType}));try{const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error('GLB texture decode failed'));el.src=url;});const t=new T.Texture(img);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;t.needsUpdate=true;cache.set(i,t);return t;}finally{URL.revokeObjectURL(url);}}
  const group=new T.Group();group.name='STEP4 industrial GLB';
- await Promise.all(g.meshes[0].primitives.map(async p=>{const m=g.materials[p.material],q=m.pbrMetallicRoughness;const [map,mr,normal]=await Promise.all([texture(q.baseColorTexture.index,true),texture(q.metallicRoughnessTexture.index),texture(m.normalTexture.index)]);const mat=new T.MeshStandardMaterial({map,roughnessMap:mr,metalnessMap:mr,normalMap:normal,normalScale:new T.Vector2(.65,.65),roughness:1,metalness:1,envMapIntensity:.65});if(m.emissiveFactor)mat.emissive.fromArray(m.emissiveFactor);const geo=new T.BufferGeometry();for(const [key,name] of [['POSITION','position'],['NORMAL','normal'],['TEXCOORD_0','uv']])geo.setAttribute(name,attribute(p.attributes[key]));geo.computeBoundingSphere();const mesh=new T.Mesh(geo,mat);mesh.castShadow=m.name!=='asphalt'&&m.name!=='paint';mesh.receiveShadow=true;group.add(mesh);}));scene.add(group);
- for(const [x,z] of [[-10,-13],[17,-10]]){const light=new T.PointLight(0xffe5bd,65,16,2);light.position.set(x,4,z);scene.add(light);}return collisionWorld();
+ await Promise.all(g.meshes[0].primitives.map(async p=>{const m=g.materials[p.material];if(m.name==='asphalt')return;const q=m.pbrMetallicRoughness;const [map,mr,normal]=await Promise.all([texture(q.baseColorTexture.index,true),texture(q.metallicRoughnessTexture.index),texture(m.normalTexture.index)]);const mat=new T.MeshStandardMaterial({map,roughnessMap:mr,metalnessMap:mr,normalMap:normal,normalScale:new T.Vector2(.65,.65),roughness:1,metalness:1,envMapIntensity:.65});if(m.emissiveFactor)mat.emissive.fromArray(m.emissiveFactor);const geo=new T.BufferGeometry();for(const [key,name] of [['POSITION','position'],['NORMAL','normal'],['TEXCOORD_0','uv']])geo.setAttribute(name,attribute(p.attributes[key]));geo.computeBoundingSphere();const mesh=new T.Mesh(geo,mat);mesh.castShadow=m.name!=='asphalt'&&m.name!=='paint';mesh.receiveShadow=true;group.add(mesh);}));scene.add(group);
+ for(const [x,z] of [[-10,-13],[17,-10]]){const light=new T.PointLight(0xffe5bd,65,16,2);light.position.set(x,4,z);scene.add(light);}return {...collisionWorld(),...addNature(scene)};
 }
