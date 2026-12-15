@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.js';
-import {solveArm} from './weapons.js?v=20071';
+import {solveArm} from './weapons.js?v=20072';
 export const operatorNames=['RUSH','PHANTOM','GHOST','TITAN','DUST','ZERO'];
 export const previewNames={idle:'待機',walk:'歩行',run:'走行',jump:'ジャンプ',fall:'空中',land:'着地',slide:'スライディング',walljump:'壁ジャンプ',climb:'よじ登り',zipline:'ジップライン',drop:'降下',shoot:'射撃姿勢',reload:'リロード姿勢',heal:'回復姿勢',down:'ダウン'};
 // Restricted local GLB reader for our own tightly packed skinned assets. Not a general glTF loader.
@@ -13,12 +13,12 @@ export function applyThirdPersonGrip(model,gun,pose,combat='',motion={}){
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),q=()=>new T.Quaternion(),get=n=>model.bones.find(b=>b.name===n);
  const chest=get('chest'), sides=['R','L'].map(n=>({u:get(n+'UpperArm'),l:get(n+'ForeArm'),h:get(n+'Hand')}));
  model.group.updateMatrixWorld(true);const chestPos=model.group.worldToLocal(chest.getWorldPosition(V()));
- gun.position.copy(chestPos).add(V(-.055,-.07-(motion.action==='reload'?.045*(motion.phase||0):0),.16+(motion.kick||0)*.25));gun.rotation.set((combat==='reload'?.20*(motion.phase??1):0)-(motion.kick||0)*.6,motion.action==='inspect'?.25*(motion.phase||0):0,combat==='reload'?.12*(motion.phase??1):0);gun.updateMatrixWorld(true);
+ gun.position.copy(chestPos).add(V(-.075,-.025-(motion.action==='reload'?.045*(motion.phase||0):0),.075+(motion.kick||0)*.25));gun.rotation.set((combat==='reload'?.20*(motion.phase??1):0)-(motion.kick||0)*.6,motion.action==='inspect'?.25*(motion.phase||0):0,combat==='reload'?.12*(motion.phase??1):0);gun.updateMatrixWorld(true);
  const anchors=[pose.right,pose.left];
  // Fit the whole weapon toward the two reachable shoulder spheres; don't stretch or independently move the grips.
  for(let pass=0;pass<12;pass++)for(let i=0;i<2;i++){const {u,l,h}=sides[i],shoulder=u.getWorldPosition(V()),target=gun.localToWorld(V(...anchors[i])),max=l.position.length()+h.position.length()-.003,dist=shoulder.distanceTo(target);if(dist>max){const shift=shoulder.clone().sub(target).normalize().multiplyScalar(dist-max);const next=gun.getWorldPosition(V()).add(shift);gun.position.copy(model.group.worldToLocal(next));gun.updateMatrixWorld(true);}}
  const result=[];
- for(let i=0;i<2;i++){const {u,l,h}=sides[i],shoulder=u.getWorldPosition(V()),target=gun.localToWorld(V(...anchors[i])),pole=model.group.localToWorld(chestPos.clone().add(V(i?.55:-.55,-.42,.10))),{elbow,wrist}=solveArm(shoulder,target,pole,l.position.length(),h.position.length());
+ for(let i=0;i<2;i++){const {u,l,h}=sides[i],shoulder=u.getWorldPosition(V()),target=gun.localToWorld(V(...anchors[i])),pole=model.group.localToWorld(chestPos.clone().add(V(i?.44:-.44,-.37,.12))),{elbow,wrist}=solveArm(shoulder,target,pole,l.position.length(),h.position.length());
   const uq=q().setFromUnitVectors(l.position.clone().normalize(),elbow.clone().sub(shoulder).normalize());u.quaternion.copy(u.parent.getWorldQuaternion(q()).invert().multiply(uq));u.updateMatrixWorld(true);
   const lq=q().setFromUnitVectors(h.position.clone().normalize(),wrist.clone().sub(elbow).normalize());l.quaternion.copy(u.getWorldQuaternion(q()).invert().multiply(lq));l.updateMatrixWorld(true);
   // Rest hands point down; rotate them toward the gun instead of keeping the idle wrist angle.
