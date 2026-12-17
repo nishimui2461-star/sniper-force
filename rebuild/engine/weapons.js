@@ -1,4 +1,4 @@
-import {createPoseStore,blendProfiles} from './pose-editor.js?v=20076';
+import {createPoseStore,blendProfiles} from './pose-editor.js?v=200761';
 import * as T from '../vendor/three.module.js';
 export const weapons={SCOUT:['scout-ccby.glb',1.12,5,1,2.6,true],STRIKE:['strike-sandstorm.glb',.83,30,8,2.2,true],VIPER:['viper-ccby.glb',.61,40,12,2.1,true],FANG:['fang-ccby.glb',.27,12,4,1.6,true],TITAN:['titan-ccby.glb',.98,8,1.2,2.8,false]};
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=T.MathUtils.clamp;

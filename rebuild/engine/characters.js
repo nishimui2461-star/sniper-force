@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.js';
-import {solveArm} from './weapons.js?v=20076';
+import {solveArm} from './weapons.js?v=200761';
 export const operatorNames=['RUSH','PHANTOM','GHOST','TITAN','DUST','ZERO'];
 export const previewNames={idle:'待機',walk:'歩行',run:'走行',jump:'ジャンプ',fall:'空中',land:'着地',slide:'スライディング',walljump:'壁ジャンプ',climb:'よじ登り',zipline:'ジップライン',drop:'降下',shoot:'射撃姿勢',reload:'リロード姿勢',heal:'回復姿勢',down:'ダウン'};
 // Restricted local GLB reader for our own tightly packed skinned assets. Not a general glTF loader.
